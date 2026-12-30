@@ -20,6 +20,7 @@ const A=window.OfficeApp,$=id=>document.getElementById(id);
 let user=null,ready=false,generation=0,base=null,baseRev=0,latest=null;
 let dirty=false,busy=false,conflict=false,connected=false,error='',timer=null,idleTimer=null,noticeTimer=null;
 let unsub=[],importInfo=null,loading=false,hasAuthorized=false;
+let workspaceOff=null,recoveryTimer=null,recovering=false,recoveryAttempt=0;
 const LABELS={cats:'categorías',scs:'subcategorías',msgs:'textos',notes:'notas',tasks:'tareas',evs:'eventos',tbls:'tablas',trash:'papelera'};
 const describeConflicts=c=>[...new Set(c.map(x=>LABELS[x.split('/')[0]]||'registros'))].join(', ');
 const hidden=(id,hide)=>$(id).hidden=hide;
@@ -47,6 +48,8 @@ function gate(message,opts={}){
 }
 function detach(){
  for(const off of unsub.splice(0))off();
+ if(workspaceOff){workspaceOff();workspaceOff=null;}
+ clearTimeout(recoveryTimer);recovering=false;recoveryAttempt=0;
  clearTimeout(timer);clearTimeout(idleTimer);clearTimeout(noticeTimer);
  ready=false;busy=false;dirty=false;conflict=false;connected=false;error='';base=null;baseRev=0;latest=null;importInfo=null;
 }
@@ -152,6 +155,47 @@ function waitForConnection(){
   off=onValue(ref(db,'.info/connected'),snap=>{if(snap.val()===true&&!settled){settled=true;clearTimeout(timeout);queueMicrotask(()=>off());resolve();}});
  });
 }
+function subscribeWorkspace(g){
+ if(workspaceOff){workspaceOff();workspaceOff=null;}
+ workspaceOff=onValue(workspace,s=>{
+  if(g!==generation||!ready)return;
+  recoveryAttempt=0;
+  try{
+   const next=decode(s.val());
+   if(!latest||next.rev>=latest.rev){latest=next;renderStatus();if(!busy&&!dirty&&!conflict)scheduleLatest();}
+  }catch(e){error='No se pudo leer la información compartida. No se sobrescribirá.';renderStatus();}
+ },e=>{
+  if(g!==generation||!ready)return;
+  workspaceOff=null;
+  error='Reconectando con la oficina. Los cambios pendientes se conservan.';
+  console.warn('Office subscription:',e?.code||e?.name);
+  renderStatus();
+  if(recoveryAttempt<2){
+   recoveryAttempt++;
+   clearTimeout(recoveryTimer);
+   recoveryTimer=setTimeout(()=>recoverConnection(true),1000*recoveryAttempt);
+  }
+ });
+}
+async function recoverConnection(force=false){
+ if(!ready||busy||recovering||conflict)return;
+ if(!force&&workspaceOff&&!error)return;
+ recovering=true;const g=generation;
+ try{
+  const current=auth.currentUser;
+  if(!current)throw Error('Sin sesión automática');
+  user=current;
+  if(!workspaceOff)await current.getIdToken(true);
+  const fresh=decode((await get(workspace)).val());
+  if(g!==generation||!ready)return;
+  if(!latest||fresh.rev>=latest.rev)latest=fresh;
+  error='';
+  if(!workspaceOff)subscribeWorkspace(g);
+  if(dirty)flush();else applyLatest();
+ }catch(e){
+  if(g===generation&&ready){error='No se pudo conectar. Conservá una copia y reintentá.';renderStatus();}
+ }finally{if(g===generation)recovering=false;}
+}
 async function authorize(current){
  if(!current||loading||ready)return;
  const g=++generation;
@@ -168,12 +212,13 @@ async function authorize(current){
   A.apply(base);A.render();gt('ov');ready=true;hasAuthorized=true;
   updateImportButtons();
   hidden('officeGate',true);document.body.classList.remove('office-locked');
-  unsub.push(onValue(ref(db,'.info/connected'),s=>{if(g!==generation)return;connected=s.val()===true;renderStatus();if(connected&&dirty&&!busy&&!conflict&&!error)flush();}));
-  unsub.push(onValue(workspace,s=>{
-   if(g!==generation||!ready)return;
-   try{const next=decode(s.val());if(!latest||next.rev>=latest.rev){latest=next;renderStatus();if(!busy&&!dirty&&!conflict)scheduleLatest();}}
-   catch(e){error='No se pudo leer la información compartida. No se sobrescribirá.';renderStatus();}
-  },()=>{if(g!==generation)return;error='No se pudo sincronizar. Los cambios pendientes se conservan en esta pestaña.';renderStatus();}));
+  unsub.push(onValue(ref(db,'.info/connected'),s=>{
+   if(g!==generation)return;
+   connected=s.val()===true;renderStatus();
+   if(connected&&(!workspaceOff||error)&&!conflict)recoverConnection(true);
+   else if(connected&&dirty&&!busy&&!conflict&&!error)flush();
+  }));
+  subscribeWorkspace(g);
   scheduleLatest();
  }catch(e){
   if(g!==generation)return;
@@ -193,9 +238,11 @@ async function importOld(){
  if(!ready||busy||dirty||conflict){alert('Esperá a que terminen de guardarse los cambios actuales.');return;}
  try{
   const previous=validate(A.legacy());
-  const firstImport=baseRev===0&&latest?.rev===0&&equal(A.snapshot(),A.defaults());
-  const result=firstImport?{data:previous,conflicts:[],added:keys.reduce((n,k)=>n+previous[k].filter(x=>!A.defaults()[k].some(y=>equal(x,y))).length,0)}:importLegacy(A.snapshot(),previous);
-  if(firstImport&&!equal(previous,A.defaults())&&!result.added)result.added=1;
+  const current=A.snapshot();
+  const firstImport=latest&&equal(current,latest.data)&&equal({...current,trash:[]},A.defaults());
+  const importedTrash=firstImport?importLegacy(current,{...A.defaults(),trash:previous.trash}):null;
+  const result=firstImport?{data:{...previous,trash:importedTrash.data.trash},conflicts:importedTrash.conflicts,added:keys.reduce((n,k)=>n+previous[k].filter(x=>!current[k].some(y=>equal(x,y))).length,0)}:importLegacy(current,previous);
+  if(firstImport&&!equal(result.data,current)&&!result.added)result.added=1;
   if(!result.added){text('officeImportResult',result.conflicts.length?'No se reemplazaron registros distintos. Descargá la copia anterior para revisar '+result.conflicts.length+' coincidencias.':'Todos los registros anteriores ya coinciden con la oficina.');return;}
   if(!confirm('IMPORTANTE: la oficina es pública. Cualquier persona que acceda puede ver o modificar estos registros. No importés contraseñas, datos bancarios privados, documentos de identidad ni información confidencial.\n\n'+(firstImport?'La oficina compartida está vacía. Se cargarán los datos anteriores de esta computadora.':'Se agregarán '+result.added+' registros guardados en esta computadora, sin sustituir los que ya están en línea.')+(result.conflicts.length?' Hay '+result.conflicts.length+' coincidencias distintas que no se importarán.':'')+' ¿Continuar?'))return;
   importInfo=result;A.apply(result.data);A.render();changedLocally();
@@ -221,20 +268,18 @@ $('officeRefresh').onclick=()=>{
  if(conflict){if(!confirm('Los cambios pendientes no se guardaron. ¿Descargar una copia y cargar la versión compartida?'))return;backupPending();conflict=false;dirty=false;error='';importInfo=null;}
  applyLatest(true);
 };
-$('officeSyncRetry').onclick=async()=>{
- if(!ready||busy)return;error='';renderStatus();
- try{const fresh=decode((await get(workspace)).val());if(!latest||fresh.rev>=latest.rev)latest=fresh;if(dirty)flush();else applyLatest();}
- catch{error='No se pudo conectar. Conservá una copia y reintentá.';renderStatus();}
-};
+$('officeSyncRetry').onclick=()=>recoverConnection(true);
 $('officePendingBackup').onclick=backupPending;
 $('officeBackup').onclick=()=>download('oficina-respaldo',A.snapshot());
 $('officeLegacyBackup').onclick=()=>download('oficina-datos-anteriores',A.legacy());
 $('officeImport').onclick=importOld;
 document.addEventListener('focusout',()=>{if(ready)scheduleLatest()});
 document.addEventListener('click',()=>{if(ready&&!dirty&&!busy)scheduleLatest()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ready){recoverConnection(true);scheduleLatest();}});
+window.addEventListener('focus',()=>{if(ready)recoverConnection(true);});
 window.addEventListener('beforeunload',e=>{if(ready&&(dirty||busy||conflict)){e.preventDefault();e.returnValue='';}});
 async function start(){
- try{await setPersistence(auth,browserLocalPersistence);onAuthStateChanged(auth,current=>{if(current)authorize(current);else connectAutomatically();},()=>gate('No se pudo conectar automáticamente. Volvé a intentar.',{retry:true}));}
+ try{await setPersistence(auth,browserLocalPersistence);onAuthStateChanged(auth,current=>{if(current){if(ready){const changed=user?.uid!==current.uid;user=current;if(changed)recoverConnection(true);}else authorize(current);}else connectAutomatically();},()=>gate('No se pudo conectar automáticamente. Volvé a intentar.',{retry:true}));}
  catch{gate('No se pudo preparar la conexión. Verificá la configuración de tu navegador y recargá la página.',{retry:true});}
 }
 if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
