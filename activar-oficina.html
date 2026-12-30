@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Activar acceso | Oficina Administrativa Monte Carlo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ed;color:#293a30;font-family:Arial,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:24px}
+main{width:min(100%,510px);background:#fff;padding:36px;border-radius:14px;border:1px solid #dedbd2;box-shadow:0 12px 42px #293a3011}
+.brand{color:#8c7655;font-size:12px;font-weight:600;letter-spacing:1.8px;margin:0 0 18px}h1{font:400 34px/1.2 Georgia,serif;margin:0 0 14px}p{font-size:15px;line-height:1.6;color:#526057}
+button,a.button{font:600 14px/1.4 Arial,sans-serif;cursor:pointer;min-height:45px;border-radius:7px;border:1px solid #c9cfc9;background:white;color:#334c3d;padding:11px 16px;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}
+button.primary{background:#3c5845;color:#fff;border-color:#3c5845}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+label{display:block;font-weight:bold;font-size:13px;margin:15px 0 8px}input{width:100%;border-radius:7px;border:1px solid #c9cfc9;padding:12px;color:#293a30;font:14px monospace}
+#role{padding:12px;background:#f4f4ee;border-radius:7px;margin-top:16px}#role[data-ok=true]{background:#edf5ec;color:#30593a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p class="brand">MONTE CARLO · OFICINA ADMINISTRATIVA</p>
+<h1>Activar tu acceso</h1>
+<p id="status" role="status" aria-live="polite">Preparando el inicio de sesión…</p>
+<button id="login" class="primary" hidden>Continuar con Google</button>
+<section id="account" hidden>
+<p id="email"></p>
+<label for="uid">Código de acceso (UID)</label>
+<input id="uid" type="text" readonly>
+<div class="actions"><button id="copy">Copiar código</button><button id="check">Comprobar permiso</button></div>
+<p id="role" role="status" aria-live="polite"></p>
+<p>El código permite identificar tu cuenta en Firebase. No es tu contraseña.</p>
+<div class="actions"><button id="logout">Cambiar cuenta</button></div>
+</section>
+<a class="button" href="./" style="margin-top:14px">Volver a la oficina actual</a>
+</main>
+<script type="module">
+import {officeFirebaseConfig as config} from './office-config.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {getAuth,setPersistence,browserSessionPersistence,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import {getDatabase,ref,get} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
+const $=id=>document.getElementById(id);
+let auth,db,seq=0;
+const message=s=>{$('status').textContent=s};
+const role=(s,ok=false)=>{$('role').textContent=s;$('role').dataset.ok=String(ok)};
+function showError(e){const errors={'auth/popup-blocked':'Permití las ventanas emergentes y volvé a intentar.','auth/popup-closed-by-user':'Se cerró la ventana de Google. Volvé a intentar.','auth/unauthorized-domain':'Falta autorizar mariarodme.github.io en Authentication → Configuración.','auth/operation-not-allowed':'Falta habilitar Google en Authentication → Método de acceso.','auth/invalid-api-key':'La configuración web no es válida. Revisá el código de Firebase.'};message(errors[e.code]||'No se pudo iniciar sesión. Volvé a intentar. ('+(e.code||'error de conexión')+')');}
+async function check(){
+ const u=auth?.currentUser;if(!u)return;
+ const id=++seq;$('check').disabled=true;role('Comprobando permiso…');
+ try{
+  const token=await u.getIdTokenResult();
+  if(token.signInProvider!=='google.com'){role('Ingresá con Google para activar esta cuenta.');return;}
+  const snap=await get(ref(db,'officeAdminMembers/'+u.uid));if(id!==seq)return;
+  if(snap.val()==='admin'){
+   await Promise.all([get(ref(db,'officeAdminMembers')),get(ref(db,'officeAdminData/workspace'))]);
+   if(id!==seq)return;role('¡Acceso de administradora confirmado! Avisale a Beatriz para completar la publicación.',true);
+  }else if(snap.val()==='staff'){
+   await get(ref(db,'officeAdminData/workspace'));if(id!==seq)return;role('Acceso de colaborador confirmado.',true);
+  }else{role('Tu cuenta todavía no tiene permiso. Copiá el código para autorizarla en Firebase.');}
+ }catch(e){if(id===seq)role('No se pudo comprobar el acceso. Verificá las reglas publicadas y volvé a intentar. ('+(e.code||'error de conexión')+')');}
+ finally{if(id===seq)$('check').disabled=false;}
+}
+try{
+ if(!config||config.projectId!=='oficina-administrativa')throw Error('El proyecto debe ser exclusivo de la oficina.');
+ const app=initializeApp(config,'monte-carlo-office');auth=getAuth(app);db=getDatabase(app);
+ await setPersistence(auth,browserSessionPersistence);
+ onAuthStateChanged(auth,user=>{
+  ++seq;
+  $('login').hidden=!!user;$('account').hidden=!user;
+  $('uid').value=user?.uid||'';$('email').textContent=user?.email||'';
+  if(user){message('Sesión de Google iniciada.');check();}
+  else{message('Ingresá con la cuenta de Google que querés usar como administradora de la oficina.');role('');}
+ });
+ $('login').onclick=async()=>{$('login').disabled=true;try{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,p);}catch(e){showError(e);}finally{$('login').disabled=false;}};
+ $('logout').onclick=async()=>{try{await signOut(auth);}catch(e){showError(e);}};
+ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('uid').value);$('copy').textContent='Código copiado';}catch{$('uid').select();}};
+ $('check').onclick=check;
+}catch(e){showError(e);}
+window.officeActivationLoaded=true;
+</script>
+<script>
+setTimeout(()=>{if(!window.officeActivationLoaded){document.getElementById('status').textContent='No se pudo cargar el acceso. Revisá tu conexión a internet y actualizá la página.';}},12000);
+</script>
+</body>
+</html>
