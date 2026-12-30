@@ -2301,7 +2301,7 @@ body{background:var(--mc-paper)!important;color:var(--mc-ink)!important}
 <link rel="stylesheet" href="office-cloud.css">
 </head>
 <body class="office-locked">
-<div id="officeGate" role="main"><div class="office-login"><p class="office-brand">MONTE CARLO · OFICINA ADMINISTRATIVA</p><h1>Acceso del personal</h1><p id="officeGateMessage" role="status">Conectando con la oficina…</p><button id="officeGoogle" class="btn p" hidden>Continuar con Google</button><div id="officeRequest" hidden><label for="officeCode">Tu código de acceso</label><input id="officeCode" readonly><button id="officeCopy" class="btn">Copiar código</button><p>Compartí este código con Beatriz para autorizar tu cuenta.</p></div><button id="officeRetry" class="btn" hidden>Volver a intentar</button><button id="officeGateLogout" class="btn gh" hidden>Cambiar cuenta</button></div></div>
+<div id="officeGate" role="main"><div class="office-login"><p class="office-brand">MONTE CARLO · OFICINA ADMINISTRATIVA</p><h1>Oficina Administrativa</h1><p id="officeGateMessage" role="status">Cargando la información compartida…</p><button id="officeRetry" class="btn p" hidden>Volver a intentar</button></div></div>
 <div id="officeSync" hidden role="status"><span id="officeSyncMessage"></span><button id="officeRefresh" hidden>Actualizar</button><button id="officeSyncRetry" hidden>Reintentar</button><button id="officePendingBackup" hidden>Guardar copia</button></div>
 
 <div class="lay">
@@ -2589,9 +2589,7 @@ body{background:var(--mc-paper)!important;color:var(--mc-ink)!important}
   <div class="ip">
     <div class="ph"><div class="pt">Configuración</div></div>
     <section class="office-settings">
-      <div class="sc"><div class="sct">Cuenta de trabajo</div><p id="officeAccount"></p><p id="officeRole"></p><button id="officeLogout" class="btn">Cerrar sesión</button></div>
-      <div class="sc"><div class="sct">Datos de la oficina</div><p>La información compartida se guarda en línea. Conservamos los datos anteriores de este navegador hasta que los importés.</p><div class="office-actions"><button id="officeImport" class="btn p">Importar datos anteriores de esta computadora</button><button id="officeLegacyBackup" class="btn">Descargar copia anterior</button><button id="officeBackup" class="btn">Descargar copia de la oficina</button></div><p id="officeImportResult" role="status"></p></div>
-      <div class="sc" id="officeAdmin" hidden><div class="sct">Acceso del personal</div><p>Pedile a cada colaborador su código de acceso al iniciar sesión y agregalo aquí. Solo las cuentas autorizadas pueden entrar.</p><div class="fi"><label for="officeMemberCode">Código de acceso</label><input id="officeMemberCode" placeholder="Pegá el código de acceso" maxlength="128"></div><button id="officeGrant" class="btn p">Autorizar colaborador</button><p id="officeMemberMessage" role="status"></p><div id="officeMemberList"></div></div>
+      <div class="sc"><div class="sct">Datos de la oficina</div><p>La información se guarda y comparte en línea. La oficina es pública: no guardés contraseñas ni información confidencial.</p><div class="office-actions"><button id="officeImport" class="btn p">Importar datos anteriores de esta computadora</button><button id="officeLegacyBackup" class="btn">Descargar copia anterior</button><button id="officeBackup" class="btn">Descargar copia de la oficina</button></div><p id="officeImportResult" role="status"></p></div>
     </section>
     <div class="sg">
       <div class="sc"><div class="sct">🎨 Color de tema</div><div class="tcs" id="tcs"></div></div>
