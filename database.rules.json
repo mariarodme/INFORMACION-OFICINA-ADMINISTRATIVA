@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "officeAdminData": {
+      "workspace": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous'",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && newData.exists()",
+        ".validate": "newData.hasChildren(['revision','payloadText','updatedBy','updatedAt']) && newData.child('revision').isNumber() && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1)) && newData.child('payloadText').isString() && newData.child('payloadText').val().length <= 4000000 && newData.child('updatedBy').val() === auth.uid && newData.child('updatedAt').isNumber()",
+        "revision": {
+          ".validate": "newData.isNumber()"
+        },
+        "payloadText": {
+          ".validate": "newData.isString()"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
