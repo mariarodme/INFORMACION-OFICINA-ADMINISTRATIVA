@@ -3,14 +3,17 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase
 import {getAuth,setPersistence,browserSessionPersistence,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {getDatabase,ref,get,set,remove,onValue,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 
-// Firebase web app settings, not private service account credentials.
-const firebase=initializeApp({
- apiKey:"AIzaSyDFN269mxDXlmfRJorvEN6psOrdH2xIE5Q",
- authDomain:"control-de-feriados.firebaseapp.com",
- databaseURL:"https://control-de-feriados-default-rtdb.firebaseio.com",
- projectId:"control-de-feriados",
- appId:"1:989657725763:web:d62a697a5cb17e5d730df6"
-},'monte-carlo-office');
+import {officeFirebaseConfig} from './office-config.js';
+
+// This app must never connect to the holiday/electricity project.
+// Until a new dedicated project is registered, no Firebase connection is made.
+const config=officeFirebaseConfig;
+const hasConfig=config&&['apiKey','authDomain','databaseURL','projectId','appId'].every(k=>typeof config[k]==='string'&&config[k].trim())&&config.projectId!=='control-de-feriados'&&!config.authDomain.includes('control-de-feriados')&&!config.databaseURL.includes('control-de-feriados');
+if(!hasConfig){
+ document.getElementById('officeGateMessage').textContent='La oficina está pendiente de conectar a su propio proyecto de Firebase. La información anterior permanece guardada en esta computadora.';
+ window.OfficeCloud={changed(){}};
+}else{
+const firebase=initializeApp(config,'monte-carlo-office');
 const auth=getAuth(firebase),db=getDatabase(firebase);
 const workspace=ref(db,'officeAdminData/workspace'),members=ref(db,'officeAdminMembers');
 const A=window.OfficeApp,$=id=>document.getElementById(id);
@@ -273,3 +276,5 @@ async function start(){
  catch{gate('No se pudo preparar el acceso. Verificá la configuración de tu navegador y recargá la página.');}
 }
 if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
+
+}

@@ -1,30 +1,39 @@
 # Oficina administrativa compartida
 
 Esta versión mantiene el sitio y sus funciones actuales, pero almacena categorías,
-subcategorías, textos, notas, tareas, eventos, tablas y papelera en el proyecto
-Firebase **Control de Feriados**. No usa la base de datos pública de electricidad.
-El sitio utiliza una aplicación web con nombre separado y sesión de Google por
-pestaña/navegador. Los temas, fuentes y tamaño de letra siguen siendo locales.
+subcategorías, textos, notas, tareas, eventos, tablas y papelera en un proyecto
+Firebase **exclusivo de Oficina Administrativa Monte Carlo**. No utiliza el proyecto
+Control de Feriados ni la base de datos de electricidad.
+El sitio utiliza sesión de Google aislada y los permisos son independientes.
+Los temas, fuentes y tamaño de letra siguen siendo locales.
 
 ## Antes de publicar esta versión
 
-1. En Firebase Console, copia y guarda las reglas actuales de Realtime Database.
-   Añade **solo** los dos nodos de `firebase-office-rules.fragment.json` al objeto
-   `rules` existente. Conserva todas las demás reglas y el acceso predeterminado
-   denegado a la raíz (`.read: false`, `.write: false`); si hay algún permiso
-   más amplio en la raíz, revisa las reglas antes de publicar.
-2. En Authentication, comprueba que Google esté habilitado. En los dominios
-   autorizados debe figurar `mariarodme.github.io`.
-3. Desde Authentication → Usuarios, copia el UID de la cuenta Google de la
-   administradora. En Realtime Database → Datos, crea el nodo
-   `officeAdminMembers` si no existe y añade un hijo con nombre igual a ese UID
-   y valor de tipo texto `admin`. **No sustituyas el JSON completo de la base.**
-   La cuenta administradora puede después autorizar o retirar miembros de tipo
-   `staff` desde Configuración.
-4. Publícalo en GitHub Pages cuando estén listos los permisos. Inicia sesión con
-   la cuenta administradora y confirma que abre la oficina; prueba una cuenta
-   no autorizada y después autorízala para verificar acceso.
-5. Desde cada navegador que usó el sitio anterior: inicia sesión, entra en
+1. En [Firebase Console](https://console.firebase.google.com/), crea un **proyecto
+   nuevo** llamado Oficina Administrativa Monte Carlo. No selecciones un proyecto
+   existente. La página sigue alojada en GitHub Pages.
+2. En el proyecto nuevo, crea Realtime Database en **modo bloqueado**. Abre la
+   pestaña Reglas y publica el archivo completo `database.rules.json` de este
+   repositorio, exclusivamente en el proyecto nuevo.
+3. En Authentication, habilita Google como proveedor y agrega
+   `mariarodme.github.io` a los dominios autorizados. No hace falta activar el
+   acceso anónimo para este espacio privado.
+4. En Configuración del proyecto → General → Tus apps, registra una app web
+   (sin Firebase Hosting). Copia la configuración web completa, con
+   `apiKey`, `authDomain`, `databaseURL`, `projectId` y `appId`. Si no
+   aparece `databaseURL`, copia la URL de Realtime Database del proyecto nuevo.
+   Guárdala en `office-config.js`. No uses contraseñas ni claves de servicio.
+5. En la versión preparada, inicia sesión una vez para registrar la cuenta
+   administradora en Authentication. Desde Authentication → Usuarios, copia
+   el UID **del proyecto nuevo** de su cuenta Google. En Realtime Database →
+   Datos, crea el nodo `officeAdminMembers` y añade un hijo con nombre igual a
+   ese UID y valor de tipo texto `admin`. **No importes ni sustituyas el JSON
+   de ninguna otra aplicación.** La administradora puede autorizar o retirar
+   miembros de tipo `staff` desde Configuración. Alternativamente puedes crear
+   esa cuenta mediante el flujo de prueba antes de publicar.
+6. Verifica que solo la administradora y los colaboradores autorizados puedan
+   ingresar. Publica la versión final en GitHub Pages cuando esté comprobada.
+7. Desde cada navegador que usó el sitio anterior: inicia sesión, entra en
    Configuración → Datos de la oficina, descarga la copia anterior e importa
    los datos de esa computadora. La importación inicial conserva los datos
    existentes; las importaciones posteriores agregan nuevos registros sin

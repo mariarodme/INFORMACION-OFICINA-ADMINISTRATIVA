@@ -1,0 +1,36 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "officeAdminMembers": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('officeAdminMembers').child(auth.uid).val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('officeAdminMembers').child(auth.uid).val() === 'admin' && auth.uid !== $uid && data.val() !== 'admin' && (!newData.exists() || newData.val() === 'staff')",
+        ".validate": "newData.val() === 'staff'"
+      }
+    },
+    "officeAdminData": {
+      "workspace": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && (root.child('officeAdminMembers').child(auth.uid).val() === 'admin' || root.child('officeAdminMembers').child(auth.uid).val() === 'staff')",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && (root.child('officeAdminMembers').child(auth.uid).val() === 'admin' || root.child('officeAdminMembers').child(auth.uid).val() === 'staff') && newData.exists()",
+        ".validate": "newData.hasChildren(['revision','payloadText','updatedBy','updatedAt']) && newData.child('revision').isNumber() && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1)) && newData.child('payloadText').isString() && newData.child('payloadText').val().length <= 4000000 && newData.child('updatedBy').val() === auth.uid && newData.child('updatedAt').isNumber()",
+        "revision": {
+          ".validate": "newData.isNumber()"
+        },
+        "payloadText": {
+          ".validate": "newData.isString()"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
