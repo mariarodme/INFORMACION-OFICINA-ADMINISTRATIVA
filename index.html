@@ -2298,8 +2298,11 @@ body{background:var(--mc-paper)!important;color:var(--mc-ink)!important}
 }
 </style>
 
+<link rel="stylesheet" href="office-cloud.css">
 </head>
-<body>
+<body class="office-locked">
+<div id="officeGate" role="main"><div class="office-login"><p class="office-brand">MONTE CARLO · OFICINA ADMINISTRATIVA</p><h1>Acceso del personal</h1><p id="officeGateMessage" role="status">Conectando con la oficina…</p><button id="officeGoogle" class="btn p" hidden>Continuar con Google</button><div id="officeRequest" hidden><label for="officeCode">Tu código de acceso</label><input id="officeCode" readonly><button id="officeCopy" class="btn">Copiar código</button><p>Compartí este código con Beatriz para autorizar tu cuenta.</p></div><button id="officeRetry" class="btn" hidden>Volver a intentar</button><button id="officeGateLogout" class="btn gh" hidden>Cambiar cuenta</button></div></div>
+<div id="officeSync" hidden role="status"><span id="officeSyncMessage"></span><button id="officeRefresh" hidden>Actualizar</button><button id="officeSyncRetry" hidden>Reintentar</button><button id="officePendingBackup" hidden>Guardar copia</button></div>
 
 <div class="lay">
 
@@ -2585,6 +2588,11 @@ body{background:var(--mc-paper)!important;color:var(--mc-ink)!important}
 <div class="pan" id="pcf">
   <div class="ip">
     <div class="ph"><div class="pt">Configuración</div></div>
+    <section class="office-settings">
+      <div class="sc"><div class="sct">Cuenta de trabajo</div><p id="officeAccount"></p><p id="officeRole"></p><button id="officeLogout" class="btn">Cerrar sesión</button></div>
+      <div class="sc"><div class="sct">Datos de la oficina</div><p>La información compartida se guarda en línea. Conservamos los datos anteriores de este navegador hasta que los importés.</p><div class="office-actions"><button id="officeImport" class="btn p">Importar datos anteriores de esta computadora</button><button id="officeLegacyBackup" class="btn">Descargar copia anterior</button><button id="officeBackup" class="btn">Descargar copia de la oficina</button></div><p id="officeImportResult" role="status"></p></div>
+      <div class="sc" id="officeAdmin" hidden><div class="sct">Acceso del personal</div><p>Pedile a cada colaborador su código de acceso al iniciar sesión y agregalo aquí. Solo las cuentas autorizadas pueden entrar.</p><div class="fi"><label for="officeMemberCode">Código de acceso</label><input id="officeMemberCode" placeholder="Pegá el código de acceso" maxlength="128"></div><button id="officeGrant" class="btn p">Autorizar colaborador</button><p id="officeMemberMessage" role="status"></p><div id="officeMemberList"></div></div>
+    </section>
     <div class="sg">
       <div class="sc"><div class="sct">🎨 Color de tema</div><div class="tcs" id="tcs"></div></div>
       <div class="sc"><div class="sct">🔤 Tipo de letra</div><div class="fos" id="fos"></div></div>
@@ -2645,29 +2653,42 @@ body{background:var(--mc-paper)!important;color:var(--mc-ink)!important}
 <div class="tst" id="tst"></div>
 
 <script>
-// STORAGE - todo en localStorage, funciona siempre
+// Los datos anteriores se conservan únicamente para la importación explícita.
 const S={
-  get(k){try{return JSON.parse(localStorage.getItem('mio_'+k))||null}catch{return null}},
-  set(k,v){localStorage.setItem('mio_'+k,JSON.stringify(v))}
+  get(k){try{return JSON.parse(localStorage.getItem('mio_'+k))||null}catch{return null}}
 };
 
 const DCATS=[{id:'c1',name:'Mensajes para cotizar transportes'},{id:'c2',name:'Confirmación de transporte'},{id:'c3',name:'Rental car'},{id:'c4',name:'Cotización de reservas por correos y dueños'},{id:'c5',name:'Rentas mensuales'},{id:'c6',name:'Llamadas reservas extranjeras'},{id:'c7',name:'Reservas tours onsite'},{id:'c8',name:'Mensajes para app VRBO y Airbnb'},{id:'c9',name:'Pagos en link reservas correos o apps'},{id:'c10',name:'Cancelación de reserva'},{id:'c11',name:'Registro oficina para saldo pendiente'},{id:'c12',name:'Recordatorio de reserva sin pago in hold'},{id:'c13',name:'Reglas — Condominio y visitas permitidas'},{id:'c14',name:'Check in — Reservas próximas'},{id:'c15',name:'Coordinar limpieza mensual condos'}];
 const TH=[{n:'Azul',a:'#4f72e3',l:'#e8eeff'},{n:'Violeta',a:'#7c3aed',l:'#ede9fe'},{n:'Rosa',a:'#db2777',l:'#fce7f3'},{n:'Verde',a:'#059669',l:'#ecfdf5'},{n:'Naranja',a:'#ea580c',l:'#fff7ed'},{n:'Gris',a:'#374151',l:'#f3f4f6'}];
 const FN=[{v:"'Roboto',sans-serif",l:'Roboto'},{v:"'Google Sans',sans-serif",l:'Google Sans'},{v:"'Georgia',serif",l:'Georgia'},{v:"'Arial',sans-serif",l:'Arial'}];
 
-let cats=S.get('cats')||DCATS;
-let scs=S.get('scs')||[];
-let msgs=S.get('msgs')||[];
-let notes=S.get('notes')||[];
-let tasks=S.get('tasks')||[];
-let evs=S.get('evs')||[];
-let tbls=S.get('tbls')||[];
-let trash=S.get('trash')||[];
-
+const officeKeys=['cats','scs','msgs','notes','tasks','evs','tbls','trash'];
+const officeDefault=()=>({cats:JSON.parse(JSON.stringify(DCATS)),scs:[],msgs:[],notes:[],tasks:[],evs:[],tbls:[],trash:[]});
+const officeLegacy=()=>Object.fromEntries(officeKeys.map(k=>[k,S.get(k)??officeDefault()[k]]));
+const officeHasLegacy=()=>officeKeys.some(k=>localStorage.getItem('mio_'+k)!==null);
+let {cats,scs,msgs,notes,tasks,evs,tbls,trash}=officeDefault();
+function officeSnapshot(){return JSON.parse(JSON.stringify({cats,scs,msgs,notes,tasks,evs,tbls,trash}));}
+function officeApply(data){
+  ({cats,scs,msgs,notes,tasks,evs,tbls,trash}=JSON.parse(JSON.stringify(data)));
+}
+function officeRender(){
+  bNav();rAll();renderCategoryHub();rTrash();
+  if(acatId){if(cats.some(c=>c.id===acatId))openCat(acatId);else gt('cu');}
+}
+function officeResetUI(){
+  document.querySelectorAll('.mo.open,.mdrw.open').forEach(el=>el.classList.remove('open'));
+  for(const el of document.querySelectorAll('.lay input,.mo input,.mo textarea')) {
+    if(el.id!=='apptit'&&el.type!=='button'&&el.type!=='checkbox')el.value='';
+  }
+  acatId=emId=ascId=ecatId=enId=null;
+  officeApply(officeDefault());gt('ov');officeRender();
+}
+function newOfficeId(prefix){return prefix+crypto.randomUUID().replace(/-/g,'');}
+window.OfficeApp={snapshot:officeSnapshot,apply:officeApply,render:officeRender,reset:officeResetUI,defaults:officeDefault,legacy:officeLegacy,hasLegacy:officeHasLegacy};
 let acatId=null,emId=null,ascId=null,ecatId=null,enId=null;
 let sbc=false,cY,cM,cSel,cTh=0,cFn=0,cSz=16;
 
-function save(){S.set('cats',cats);S.set('scs',scs);S.set('msgs',msgs);S.set('notes',notes);S.set('tasks',tasks);S.set('evs',evs);S.set('tbls',tbls);S.set('trash',trash);}
+function save(){window.OfficeCloud?.changed();}
 
 // SETTINGS
 function loadS(){cTh=+localStorage.getItem('th')||0;cFn=+localStorage.getItem('fn')||0;cSz=+localStorage.getItem('fs')||16;apTh(cTh);apFn(cFn);apSz(cSz);}
@@ -2683,7 +2704,6 @@ function rFn(){const c=document.getElementById('fos');if(!c)return;c.innerHTML=F
 // INIT
 window.addEventListener('load',()=>{
   loadS();
-  cleanTrash();
   const now=new Date();
   const DS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
   const MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -2696,7 +2716,7 @@ window.addEventListener('load',()=>{
 function cleanTrash(){
   const now=new Date();
   trash=trash.filter(i=>{const d=new Date(i.deleted_at||0);return(now-d)/(864e5)<=30;});
-  S.set('trash',trash);
+  save();
 }
 
 // SIDEBAR
@@ -2793,6 +2813,7 @@ function bMob(){
 
 function openD(){document.getElementById('mdrw').classList.add('open');}
 function closeD(){document.getElementById('mdrw').classList.remove('open');}
+function rOv(){ /* La portada contiene los accesos directos estáticos existentes. */ }
 function rAll(){upB();rOv();rNotes();rTasks();rCal();rTbls();}
 
 function upB(){
@@ -2830,12 +2851,12 @@ function openCat(id){
 function startEC(id){ecatId=id;const cat=cats.find(c=>c.id===id);if(!cat)return;document.getElementById('eci').value=cat.name;om('mo-ecat');}
 function saveEC(){const n=document.getElementById('eci').value.trim();if(!n)return;const cat=cats.find(c=>c.id===ecatId);if(cat)cat.name=n;save();cm('mo-ecat');bNav();renderCategoryHub();if(acatId===ecatId)document.getElementById('cptit').textContent=n;ecatId=null;toast('Categoría actualizada');}
 function delCat(){if(!confirm('¿Eliminar categoría?'))return;const id=ecatId;scs=scs.filter(s=>s.cat_id!==id);msgs=msgs.filter(m=>m.cat_id!==id);cats=cats.filter(c=>c.id!==id);save();cm('mo-ecat');bNav();renderCategoryHub();if(acatId===id){acatId=null;gt('cu');}ecatId=null;upB();toast('Categoría eliminada');}
-function addCat(){const n=document.getElementById('nci').value.trim();if(!n)return;const nc={id:'cu'+Date.now(),name:n,position:cats.length};cats.push(nc);save();document.getElementById('nci').value='';bNav();renderCategoryHub();toast('Categoría creada ✓');}
+function addCat(){const n=document.getElementById('nci').value.trim();if(!n)return;const nc={id:newOfficeId('cu'),name:n,position:cats.length};cats.push(nc);save();document.getElementById('nci').value='';bNav();renderCategoryHub();toast('Categoría creada ✓');}
 function addCatFromModal(){
   const i=document.getElementById('nciCat');
   const n=i.value.trim();
   if(!n){toast('Escribí un nombre para la categoría');return;}
-  const nc={id:'cu'+Date.now(),name:n,position:cats.length};
+  const nc={id:newOfficeId('cu'),name:n,position:cats.length};
   cats.push(nc);
   save();
   i.value='';
@@ -2993,13 +3014,13 @@ function saveMsg(){
   }else{
     if(!ascId)return;
     msgs.push({
-      id:'m'+Date.now(),
+      id:newOfficeId('m'),
       subcat_id:ascId,
       cat_id:acatId,
       name:n||'Sin título',
       body:b
     });
-    toast('Texto guardado');
+    toast('Texto añadido');
   }
 
   save();
@@ -3053,7 +3074,7 @@ function delMsg(id){
   const msg=msgs.find(m=>m.id===id);
   if(!msg)return;
   toT({
-    id:'tr'+Date.now(),
+    id:newOfficeId('tr'),
     type:'texto',
     name:msg.name,
     data:JSON.stringify(msg)
@@ -3068,7 +3089,7 @@ function delMsg(id){
 function saveSC(){
   const n=document.getElementById('sci').value.trim();
   if(!n||!acatId)return;
-  scs.push({id:'s'+Date.now(),cat_id:acatId,name:n});
+  scs.push({id:newOfficeId('s'),cat_id:acatId,name:n});
   save();
   cm('mo-sc');
   document.getElementById('sci').value='';
@@ -3082,17 +3103,17 @@ function openOneDrivePanel(){
 }
 
 // NOTES
-function rNotes(){const g=document.getElementById('ng');if(!notes.length){g.innerHTML='<div style="grid-column:1/-1" class="ec">Sin notas.</div>';return;}g.innerHTML=notes.map(n=>`<div class="nc ${n.color||'blue'}"><div class="ntop"><span class="ntg ${n.color||'blue'}">${n.color==='green'?'Info':n.color==='amber'?'Importante':'General'}</span><div class="nta"><button class="btn sm sf" onclick="editNote('${n.id}')" style="font-size:12px;padding:5px 11px">Editar</button><button class="btn sm dg" onclick="delNote('${n.id}')" style="font-size:14px">×</button></div></div><div class="nti">${esc(n.title)}</div><div class="nbo">${esc(n.body)}</div><div class="nft">${n.date||''}</div></div>`).join('');}
+function rNotes(){const g=document.getElementById('ng');if(!notes.length){g.innerHTML='<div style="grid-column:1/-1" class="ec">Sin notas.</div>';return;}g.innerHTML=notes.map(n=>`<div class="nc ${n.color||'blue'}"><div class="ntop"><span class="ntg ${n.color||'blue'}">${n.color==='green'?'Info':n.color==='amber'?'Importante':'General'}</span><div class="nta"><button class="btn sm sf" onclick="editNote('${n.id}')" style="font-size:12px;padding:5px 11px">Editar</button><button class="btn sm dg" onclick="delNote('${n.id}')" style="font-size:14px">×</button></div></div><div class="nti">${esc(n.title)}</div><div class="nbo">${esc(n.body)}</div><div class="nft">${esc(n.date||'')}</div></div>`).join('');}
 function editNote(id){const n=notes.find(n=>n.id===id);if(!n)return;enId=id;document.getElementById('mnh').textContent='Editar nota';document.getElementById('nbtn').textContent='Guardar cambios';document.getElementById('nti').value=n.title;document.getElementById('nbi').value=n.body;document.getElementById('nci2').value=n.color||'blue';om('mo-note');}
-function saveNote(){const t=document.getElementById('nti').value.trim(),b=document.getElementById('nbi').value.trim(),c=document.getElementById('nci2').value;if(!t&&!b)return;if(enId){const n=notes.find(n=>n.id===enId);if(!n)return;n.title=t||n.title;n.body=b;n.color=c;toast('Nota actualizada');}else{notes.unshift({id:'n'+Date.now(),title:t||'Sin título',body:b,color:c,date:new Date().toLocaleDateString('es-CR')});toast('Nota guardada');}save();cm('mo-note');enId=null;document.getElementById('nti').value='';document.getElementById('nbi').value='';rNotes();}
-function delNote(id){if(!confirm('¿Mover a papelera?'))return;const n=notes.find(n=>n.id===id);if(!n)return;toT({id:'tr'+Date.now(),type:'nota',name:n.title,data:JSON.stringify(n)});notes=notes.filter(n=>n.id!==id);save();rNotes();upB();toast('Movido a papelera');}
+function saveNote(){const t=document.getElementById('nti').value.trim(),b=document.getElementById('nbi').value.trim(),c=document.getElementById('nci2').value;if(!t&&!b)return;if(enId){const n=notes.find(n=>n.id===enId);if(!n)return;n.title=t||n.title;n.body=b;n.color=c;toast('Nota actualizada');}else{notes.unshift({id:newOfficeId('n'),title:t||'Sin título',body:b,color:c,date:new Date().toLocaleDateString('es-CR')});toast('Nota guardada');}save();cm('mo-note');enId=null;document.getElementById('nti').value='';document.getElementById('nbi').value='';rNotes();}
+function delNote(id){if(!confirm('¿Mover a papelera?'))return;const n=notes.find(n=>n.id===id);if(!n)return;toT({id:newOfficeId('tr'),type:'nota',name:n.title,data:JSON.stringify(n)});notes=notes.filter(n=>n.id!==id);save();rNotes();upB();toast('Movido a papelera');}
 
 // TASKS
 function rTasks(){const p=tasks.filter(t=>!t.done),d=tasks.filter(t=>t.done);document.getElementById('tpp').innerHTML=p.length?p.map(tH).join(''):'<div style="color:var(--tx3);font-size:15px;padding:8px 2px">Sin tareas pendientes</div>';document.getElementById('tpd').innerHTML=d.length?d.map(tH).join(''):'<div style="color:var(--tx3);font-size:15px;padding:8px 2px">Ninguna completada</div>';upB();}
 function tH(t){return `<div class="ti${t.done?' dn':''}"><div class="ck${t.done?' on':''}" onclick="togT('${t.id}')"></div><div class="tt" contenteditable="true" onblur="updT('${t.id}',this.innerText)">${esc(t.text)}</div><span class="pr ${t.priority}">${t.priority.toUpperCase()}</span><button class="btn sm dg" style="padding:4px 9px;font-size:14px" onclick="delT('${t.id}')">×</button></div>`;}
-function addTask(){const inp=document.getElementById('ti'),pri=document.getElementById('tpr').value,text=inp.value.trim();if(!text)return;tasks.push({id:'t'+Date.now(),text,priority:pri,done:false});save();inp.value='';rTasks();toast('Tarea agregada');}
+function addTask(){const inp=document.getElementById('ti'),pri=document.getElementById('tpr').value,text=inp.value.trim();if(!text)return;tasks.push({id:newOfficeId('t'),text,priority:pri,done:false});save();inp.value='';rTasks();toast('Tarea agregada');}
 function togT(id){const t=tasks.find(t=>t.id===id);if(!t)return;t.done=!t.done;save();rTasks();}
-function delT(id){if(!confirm('¿Mover a papelera?'))return;const t=tasks.find(t=>t.id===id);if(!t)return;toT({id:'tr'+Date.now(),type:'tarea',name:t.text,data:JSON.stringify(t)});tasks=tasks.filter(t=>t.id!==id);save();rTasks();toast('Movido a papelera');}
+function delT(id){if(!confirm('¿Mover a papelera?'))return;const t=tasks.find(t=>t.id===id);if(!t)return;toT({id:newOfficeId('tr'),type:'tarea',name:t.text,data:JSON.stringify(t)});tasks=tasks.filter(t=>t.id!==id);save();rTasks();toast('Movido a papelera');}
 function updT(id,text){const t=tasks.find(t=>t.id===id);if(!t||!text.trim())return;t.text=text.trim();save();}
 
 // CALENDAR
@@ -3100,9 +3121,9 @@ function rCal(){const M=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio
 function cn(d){cM+=d;if(cM>11){cM=0;cY++}if(cM<0){cM=11;cY--}rCal();}
 function ct(){const n=new Date();cY=n.getFullYear();cM=n.getMonth();rCal();}
 function selD(d){cSel=d;document.getElementById('edin').value=d;rCal();}
-function rEvL(){const el=document.getElementById('evl');const f=evs.filter(e=>e.date===cSel).sort((a,b)=>(a.time||'').localeCompare(b.time||''));const lbl=document.getElementById('edl');if(lbl)lbl.textContent=`Eventos — ${cSel}`;if(!f.length){el.innerHTML='<div style="color:var(--tx3);font-size:15px">Sin eventos</div>';return;}const pc=['','g','a'];el.innerHTML=f.map((e,i)=>`<div class="evc"><div class="evp ${pc[i%3]}"></div><div style="flex:1"><div class="evt">${esc(e.title)}</div><div class="evm">${e.date}${e.time?' · '+e.time:''}</div></div><button class="btn sm dg" style="padding:4px 9px;font-size:14px" onclick="delEv('${e.id}')">×</button></div>`).join('');}
-function addEv(){const t=document.getElementById('etin').value.trim(),d=document.getElementById('edin').value.trim(),h=document.getElementById('ehin').value.trim();if(!t||!d)return;evs.push({id:'e'+Date.now(),title:t,date:d,time:h});save();document.getElementById('etin').value='';document.getElementById('ehin').value='';rCal();upB();toast('Evento agregado');}
-function delEv(id){if(!confirm('¿Mover a papelera?'))return;const e=evs.find(e=>e.id===id);if(!e)return;toT({id:'tr'+Date.now(),type:'evento',name:e.title,data:JSON.stringify(e)});evs=evs.filter(e=>e.id!==id);save();rCal();upB();toast('Movido a papelera');}
+function rEvL(){const el=document.getElementById('evl');const f=evs.filter(e=>e.date===cSel).sort((a,b)=>(a.time||'').localeCompare(b.time||''));const lbl=document.getElementById('edl');if(lbl)lbl.textContent=`Eventos — ${cSel}`;if(!f.length){el.innerHTML='<div style="color:var(--tx3);font-size:15px">Sin eventos</div>';return;}const pc=['','g','a'];el.innerHTML=f.map((e,i)=>`<div class="evc"><div class="evp ${pc[i%3]}"></div><div style="flex:1"><div class="evt">${esc(e.title)}</div><div class="evm">${esc(e.date)}${e.time?' · '+esc(e.time):''}</div></div><button class="btn sm dg" style="padding:4px 9px;font-size:14px" onclick="delEv('${e.id}')">×</button></div>`).join('');}
+function addEv(){const t=document.getElementById('etin').value.trim(),d=document.getElementById('edin').value.trim(),h=document.getElementById('ehin').value.trim();if(!t||!d)return;evs.push({id:newOfficeId('e'),title:t,date:d,time:h});save();document.getElementById('etin').value='';document.getElementById('ehin').value='';rCal();upB();toast('Evento agregado');}
+function delEv(id){if(!confirm('¿Mover a papelera?'))return;const e=evs.find(e=>e.id===id);if(!e)return;toT({id:newOfficeId('tr'),type:'evento',name:e.title,data:JSON.stringify(e)});evs=evs.filter(e=>e.id!==id);save();rCal();upB();toast('Movido a papelera');}
 
 // TABLES
 function rTbls(){const c=document.getElementById('tbc');if(!tbls.length){c.innerHTML='<div class="ec">Sin tablas.</div>';return;}c.innerHTML=tbls.map(tbl=>`<div class="tbb"><div class="tbh"><input class="tbn" value="${esc(tbl.name)}" onchange="updTN('${tbl.id}',this.value)"/><button class="btn sm dg" onclick="delTbl('${tbl.id}')">Eliminar</button></div><div class="tbw"><table class="dt"><thead><tr>${(tbl.cols||[]).map(c=>`<th>${esc(c)}</th>`).join('')}<th style="width:34px"></th></tr></thead><tbody>${(tbl.rows||[]).map((row,ri)=>`<tr>${(tbl.cols||[]).map((c,ci)=>`<td><input type="text" value="${esc(row[ci]||'')}" onchange="updTC('${tbl.id}',${ri},${ci},this.value)"/></td>`).join('')}<td><button class="btn dg sm" style="padding:3px 7px;font-size:14px" onclick="delTR('${tbl.id}',${ri})">×</button></td></tr>`).join('')}</tbody></table></div><div class="tbf"><button class="btn sm" onclick="addTR('${tbl.id}')">+ Fila</button></div></div>`).join('');}
@@ -3110,16 +3131,16 @@ function updTN(id,n){const t=tbls.find(t=>t.id===id);if(!t)return;t.name=n;save(
 function updTC(id,ri,ci,v){const t=tbls.find(t=>t.id===id);if(!t)return;if(!t.rows[ri])t.rows[ri]=[];t.rows[ri][ci]=v;save();}
 function addTR(id){const t=tbls.find(t=>t.id===id);if(!t)return;t.rows=[...t.rows,[]];save();rTbls();}
 function delTR(id,ri){const t=tbls.find(t=>t.id===id);if(!t)return;t.rows.splice(ri,1);save();rTbls();}
-function delTbl(id){if(!confirm('¿Mover a papelera?'))return;const t=tbls.find(t=>t.id===id);if(!t)return;toT({id:'tr'+Date.now(),type:'tabla',name:t.name,data:JSON.stringify(t)});tbls=tbls.filter(t=>t.id!==id);save();rTbls();toast('Movido a papelera');}
-function createTbl(){const n=document.getElementById('tni').value.trim()||'Nueva tabla';const cols=(document.getElementById('tci').value.trim()||'Col 1,Col 2,Col 3').split(',').map(c=>c.trim()).filter(Boolean);tbls.push({id:'tb'+Date.now(),name:n,cols,rows:[[]]});save();cm('mo-tbl');document.getElementById('tni').value='';document.getElementById('tci').value='';rTbls();toast('Tabla creada');}
+function delTbl(id){if(!confirm('¿Mover a papelera?'))return;const t=tbls.find(t=>t.id===id);if(!t)return;toT({id:newOfficeId('tr'),type:'tabla',name:t.name,data:JSON.stringify(t)});tbls=tbls.filter(t=>t.id!==id);save();rTbls();toast('Movido a papelera');}
+function createTbl(){const n=document.getElementById('tni').value.trim()||'Nueva tabla';const cols=(document.getElementById('tci').value.trim()||'Col 1,Col 2,Col 3').split(',').map(c=>c.trim()).filter(Boolean);tbls.push({id:newOfficeId('tb'),name:n,cols,rows:[[]]});save();cm('mo-tbl');document.getElementById('tni').value='';document.getElementById('tci').value='';rTbls();toast('Tabla creada');}
 
 // TRASH
-function toT(item){trash.unshift({...item,deleted_at:new Date().toISOString()});S.set('trash',trash);upB();}
+function toT(item){trash.unshift({...item,deleted_at:new Date().toISOString()});upB();}
 function rTrash(){
   const list=document.getElementById('trl');const btn=document.getElementById('bvp');if(btn)btn.style.display=trash.length?'':'none';
   if(!trash.length){list.innerHTML='<div class="ec"><p style="font-size:17px;color:var(--tx2)">La papelera está vacía</p><p style="margin-top:6px;color:var(--tx3)">Los elementos eliminados aparecen aquí por 30 días</p></div>';return;}
   const now=new Date();const ico={texto:'💬',nota:'📝',tarea:'✅',evento:'📅',tabla:'📊'};
-  list.innerHTML=trash.map(item=>{const d=new Date(item.deleted_at||0);const dl=Math.max(0,30-Math.floor((now-d)/864e5));const cls=dl>7?'ok':dl>2?'wn':'cr';return `<div class="tri"><div class="trio">${ico[item.type]||'🗑️'}</div><div class="trii"><div class="trin">${esc(item.name||'Sin nombre')}</div><div class="trim">${item.type||'elemento'} · ${d.toLocaleDateString('es-CR')}</div></div><span class="trd ${cls}">${dl}d</span><div class="tra"><button class="btn sm rs" onclick="restItem('${item.id}')">Restaurar</button><button class="btn sm dg" onclick="permDel('${item.id}')">× Eliminar</button></div></div>`;}).join('');
+  list.innerHTML=trash.map(item=>{const d=new Date(item.deleted_at||0);const dl=Math.max(0,30-Math.floor((now-d)/864e5));const cls=dl>7?'ok':dl>2?'wn':'cr';return `<div class="tri"><div class="trio">${ico[item.type]||'🗑️'}</div><div class="trii"><div class="trin">${esc(item.name||'Sin nombre')}</div><div class="trim">${esc(item.type||'elemento')} · ${d.toLocaleDateString('es-CR')}</div></div><span class="trd ${cls}">${dl}d</span><div class="tra"><button class="btn sm rs" onclick="restItem('${item.id}')">Restaurar</button><button class="btn sm dg" onclick="permDel('${item.id}')">× Eliminar</button></div></div>`;}).join('');
 }
 function restItem(id){
   const item=trash.find(i=>i.id===id);if(!item)return;
@@ -3132,8 +3153,8 @@ function restItem(id){
   }catch(e){}
   trash=trash.filter(i=>i.id!==id);save();rTrash();upB();toast('Restaurado ✓');
 }
-function permDel(id){if(!confirm('¿Eliminar permanentemente?'))return;trash=trash.filter(i=>i.id!==id);S.set('trash',trash);rTrash();upB();toast('Eliminado permanentemente');}
-function emptyT(){if(!confirm('¿Vaciar toda la papelera?'))return;trash=[];S.set('trash',trash);rTrash();upB();toast('Papelera vaciada');}
+function permDel(id){if(!confirm('¿Eliminar permanentemente?'))return;trash=trash.filter(i=>i.id!==id);save();rTrash();upB();toast('Eliminado permanentemente');}
+function emptyT(){if(!confirm('¿Vaciar toda la papelera?'))return;trash=[];save();rTrash();upB();toast('Papelera vaciada');}
 
 function om(id){document.getElementById(id).classList.add('open');}
 function cm(id){document.getElementById(id).classList.remove('open');}
@@ -3141,5 +3162,7 @@ function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 document.querySelectorAll('.mo').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open')}));
 let tt;function toast(m){const t=document.getElementById('tst');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2500);}
 </script>
+<script type="module" src="office-cloud.js"></script>
+<script>setTimeout(()=>{if(!window.OfficeCloud){document.getElementById('officeGateMessage').textContent='No se pudo cargar el acceso. Revisá la conexión a internet y recargá esta página.';}},12000);</script>
 </body>
 </html>

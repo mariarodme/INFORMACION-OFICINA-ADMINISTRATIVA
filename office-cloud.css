@@ -1,0 +1,19 @@
+[hidden]{display:none!important}
+body.office-locked > :not(#officeGate):not(script){display:none!important}
+#officeGate{min-height:100dvh;display:grid;place-items:center;background:#f5f3ed;padding:24px;color:#27332c}
+.office-login{width:min(100%,470px);padding:36px;background:white;border:1px solid #dedbd2;border-radius:12px;box-shadow:0 18px 60px #27332c12;display:grid;gap:18px}
+.office-login h1{font-family:Georgia,serif;font-size:34px;font-weight:400;line-height:1.15}
+.office-login p{font-size:15px;line-height:1.55;color:#556057}
+.office-login .office-brand{font-size:11px;font-weight:600;letter-spacing:.13em;color:#826c4f}
+.office-login button{justify-content:center;min-height:45px}
+#officeRequest{display:grid;gap:10px}
+#officeRequest input,#officeMemberCode{width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;font:inherit}
+#officeSync{position:fixed;z-index:9998;bottom:12px;right:12px;max-width:calc(100vw - 24px);padding:10px 14px;border:1px solid #dbded4;border-radius:8px;background:#fff;color:#334037;box-shadow:0 3px 14px #0001;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+#officeSync[data-state=error]{border-color:#c58765;color:#8c390f}
+#officeSync button{font:inherit;cursor:pointer;border:1px solid #d3d6d1;background:#fafaf8;padding:6px 9px;border-radius:5px;color:inherit}
+.office-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px;margin-bottom:20px}
+.office-settings .sc{min-width:0}
+.office-settings p{font-size:14px;line-height:1.6;margin:4px 0 12px;overflow-wrap:anywhere}
+.office-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#officeMemberList>div{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px 0;border-top:1px solid #ddd}
+#officeMemberList span{font-size:12px;overflow-wrap:anywhere;min-width:0}
